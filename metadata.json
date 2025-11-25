@@ -1,0 +1,5 @@
+{
+  "name": "FamilySync - Family Management System",
+  "description": "A comprehensive family management MVP including role-based access, financial tracking, task assignment, shopping lists, and AI-powered family advice.",
+  "requestFramePermissions": []
+}
