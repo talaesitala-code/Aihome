@@ -1,10 +1,29 @@
 import React from 'react';
 import { useApp } from '../context/AppContext';
-import { TrendingUp, CheckCircle, AlertCircle, Calendar } from 'lucide-react';
+import { TrendingUp, CheckCircle, AlertCircle, Calendar, Crown, Bell } from 'lucide-react';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
 
 export const Dashboard = () => {
-  const { currentUser, tasks, transactions, events, projects } = useApp();
+  const { currentUser, tasks, transactions, events, projects, familyMembers, announcements, getCurrentPlan } = useApp();
+
+  // Find owner to check subscription
+  const owner = familyMembers.find(m => m.role === 'مدیر خانواده') || currentUser;
+  
+  const currentPlan = getCurrentPlan();
+  
+  let daysLeft = 0;
+  let isExpired = false;
+
+  if (owner.subscriptionEndDate) {
+      const now = new Date();
+      const end = new Date(owner.subscriptionEndDate);
+      const diff = end.getTime() - now.getTime();
+      daysLeft = Math.ceil(diff / (1000 * 3600 * 24));
+      if (diff < 0) isExpired = true;
+  } else {
+      // If no date, assume expired or free
+      isExpired = true;
+  }
 
   const pendingTasks = tasks.filter(t => t.status !== 'completed').length;
   const myPendingTasks = tasks.filter(t => t.status !== 'completed' && t.assigneeId === currentUser.id).length;
@@ -21,14 +40,49 @@ export const Dashboard = () => {
   const COLORS = ['#10b981', '#ef4444'];
 
   const formatter = new Intl.NumberFormat('fa-IR');
-  const dateFormatter = new Intl.DateTimeFormat('fa-IR', { month: 'long', day: 'numeric' });
+
+  const getAnnStyle = (type: string) => {
+    switch(type) {
+        case 'warning': return 'bg-yellow-50 border-yellow-200 text-yellow-800';
+        case 'alert': return 'bg-red-50 border-red-200 text-red-800';
+        case 'success': return 'bg-green-50 border-green-200 text-green-800';
+        default: return 'bg-blue-50 border-blue-200 text-blue-800';
+    }
+  };
 
   return (
     <div className="space-y-6">
-      <header className="mb-8">
-        <h1 className="text-3xl font-bold text-gray-900">سلام {currentUser.name} عزیز! 👋</h1>
-        <p className="text-gray-500 mt-2">خلاصه وضعیت امروز خانواده شما.</p>
+      <header className="flex flex-col md:flex-row justify-between items-start md:items-end mb-4 gap-4">
+        <div>
+          <h1 className="text-3xl font-bold text-gray-900">سلام {currentUser.name} عزیز! 👋</h1>
+          <p className="text-gray-500 mt-2">خلاصه وضعیت امروز خانواده شما.</p>
+        </div>
+        
+        <div className={`flex items-center px-4 py-2 rounded-lg border ${!isExpired ? 'bg-indigo-50 border-indigo-200 text-indigo-700' : 'bg-gray-50 border-gray-200 text-gray-700'}`}>
+          <Crown className={`w-5 h-5 ml-2 ${!isExpired ? 'text-indigo-600' : 'text-gray-400'}`} />
+          <div className="flex flex-col text-right">
+             <span className="text-xs font-bold">{currentPlan.title}</span>
+             <span className="text-sm font-medium">
+                 {!isExpired ? `${daysLeft} روز باقی‌مانده` : 'منقضی شده (حالت محدود)'}
+             </span>
+          </div>
+        </div>
       </header>
+
+      {/* Announcements */}
+      {announcements.length > 0 && (
+          <div className="space-y-2">
+              {announcements.map(ann => (
+                  <div key={ann.id} className={`p-4 rounded-xl border flex items-start ${getAnnStyle(ann.type)}`}>
+                      <Bell className="w-5 h-5 ml-2 mt-0.5 flex-shrink-0" />
+                      <div>
+                          <p className="font-bold text-sm">{ann.title}</p>
+                          <p className="text-sm opacity-90">{ann.message}</p>
+                      </div>
+                  </div>
+              ))}
+          </div>
+      )}
 
       {/* Stats Grid */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
@@ -84,7 +138,7 @@ export const Dashboard = () => {
         <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
           <h3 className="text-lg font-bold text-gray-900 mb-4">رویدادهای پیش‌رو</h3>
           <div className="space-y-4">
-            {events.map(event => (
+            {events.slice(0, 5).map(event => (
               <div key={event.id} className="flex items-center p-3 rounded-lg hover:bg-gray-50 transition-colors border border-gray-100">
                 <div className="flex-shrink-0 w-12 h-12 bg-indigo-100 rounded-lg flex items-center justify-center text-indigo-600 font-bold flex-col leading-none">
                   <span className="text-xs">{new Date(event.date).toLocaleDateString('fa-IR', {month: 'short'})}</span>

@@ -19,6 +19,10 @@ export const AIAssistant = () => {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   
   const appState = useApp();
+  const { checkPermission } = appState;
+
+  // Check permission to decide if we should render the assistant at all
+  const aiPermission = checkPermission('use_ai');
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -31,6 +35,11 @@ export const AIAssistant = () => {
   const handleSend = async () => {
     if (!input.trim()) return;
 
+    // Double check permission (though UI should prevent this)
+    if (!aiPermission.allowed) {
+        return;
+    }
+
     const userMsg: Message = { id: Date.now().toString(), sender: 'user', text: input };
     setMessages(prev => [...prev, userMsg]);
     setInput('');
@@ -42,6 +51,11 @@ export const AIAssistant = () => {
     setMessages(prev => [...prev, aiMsg]);
     setIsLoading(false);
   };
+
+  // If AI access is not allowed in the plan, do not render the button
+  if (!aiPermission.allowed) {
+      return null;
+  }
 
   return (
     <>

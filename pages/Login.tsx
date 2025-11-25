@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { useNavigate, Link } from 'react-router-dom';
 import { LogIn } from 'lucide-react';
+import { UserRole } from '../types';
 
 export const Login = () => {
   const { login } = useApp();
@@ -12,8 +13,13 @@ export const Login = () => {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (login(identifier, password)) {
-      navigate('/');
+    const user = login(identifier, password);
+    if (user) {
+      if (user.role === UserRole.SUPER_ADMIN) {
+        navigate('/admin');
+      } else {
+        navigate('/app');
+      }
     } else {
       setError('اطلاعات ورود اشتباه است.');
     }
@@ -23,7 +29,7 @@ export const Login = () => {
     <div className="min-h-screen flex items-center justify-center bg-gray-100 p-4">
       <div className="max-w-md w-full bg-white rounded-2xl shadow-xl overflow-hidden">
         <div className="bg-indigo-600 p-8 text-center">
-          <h1 className="text-3xl font-bold text-white mb-2">همگام</h1>
+          <Link to="/" className="text-3xl font-bold text-white mb-2 block">همگام</Link>
           <p className="text-indigo-100">ورود به سیستم مدیریت خانواده</p>
         </div>
         
@@ -70,11 +76,18 @@ export const Login = () => {
             </button>
           </form>
 
-          <div className="mt-6 text-center text-sm text-gray-600">
-            حساب کاربری ندارید؟{' '}
-            <Link to="/register" className="text-indigo-600 font-bold hover:underline">
-              ثبت نام سرپرست خانواده
-            </Link>
+          <div className="mt-6 text-center text-sm text-gray-600 space-y-2">
+            <div>
+                حساب کاربری ندارید؟{' '}
+                <Link to="/register" className="text-indigo-600 font-bold hover:underline">
+                ثبت نام سرپرست خانواده
+                </Link>
+            </div>
+            <div>
+                <Link to="/" className="text-gray-400 hover:text-gray-600">
+                بازگشت به صفحه اصلی
+                </Link>
+            </div>
           </div>
         </div>
       </div>

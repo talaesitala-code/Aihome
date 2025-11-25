@@ -1,8 +1,36 @@
+
 export enum UserRole {
   OWNER = 'مدیر خانواده',
   ADMIN = 'سرپرست',
   MEMBER = 'عضو',
-  CHILD = 'فرزند'
+  CHILD = 'فرزند',
+  SUPER_ADMIN = 'مدیر کل سیستم'
+}
+
+export interface PlanLimits {
+  maxMembers: number; // -1 for unlimited
+  maxTransactions: number; // -1 for unlimited
+  maxTasks: number; // -1 for unlimited
+  maxProjects: number; // -1 for unlimited
+  aiAccess: boolean;
+}
+
+export interface SubscriptionPlan {
+  id: string;
+  title: string;
+  price: string; // Display string
+  priceValue: number; // Numeric value for sorting/logic if needed
+  durationDays: number; // 30, 365, etc.
+  limits: PlanLimits;
+  features: string[]; // Visual description
+}
+
+export interface PaymentGateway {
+  slug: 'zarinpal' | 'zibal' | 'paystar';
+  title: string;
+  isActive: boolean;
+  merchantId: string;
+  icon?: string;
 }
 
 export interface User {
@@ -12,6 +40,17 @@ export interface User {
   role: UserRole;
   email: string;
   phone?: string;
+  familyName?: string;
+  subscriptionEndDate?: string; // ISO Date string (Only for Owner)
+  planId?: string; // The ID of the active subscription plan
+}
+
+export interface SiteConfig {
+  heroTitle: string;
+  heroSubtitle: string;
+  features: { title: string; desc: string; icon: string }[];
+  plans: SubscriptionPlan[];
+  paymentGateways: PaymentGateway[];
 }
 
 export interface Transaction {
@@ -65,6 +104,14 @@ export interface ChatMessage {
   timestamp: string; // ISO string
 }
 
+export interface Announcement {
+  id: string;
+  title: string;
+  message: string;
+  date: string;
+  type: 'info' | 'warning' | 'success' | 'alert';
+}
+
 export interface AppState {
   currentUser: User;
   familyMembers: User[];
@@ -74,4 +121,6 @@ export interface AppState {
   shoppingList: ShoppingItem[];
   events: Event[];
   chatMessages: ChatMessage[];
+  siteConfig: SiteConfig;
+  announcements: Announcement[];
 }

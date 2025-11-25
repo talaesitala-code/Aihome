@@ -11,14 +11,25 @@ import { Login } from './pages/Login';
 import { Register } from './pages/Register';
 import { Settings } from './pages/Settings';
 import { Members } from './pages/Members';
+import { Landing } from './pages/Landing';
+import { SuperAdmin } from './pages/SuperAdmin';
+import { Calendar } from './pages/Calendar';
 import { AIAssistant } from './components/AIAssistant';
+import { UserRole } from './types';
 
-// Protected Route Component
-const ProtectedRoute = () => {
-  const { isAuthenticated } = useApp();
+// Protected Route for Family App
+const ProtectedAppRoute = () => {
+  const { isAuthenticated, currentUser } = useApp();
+  
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
   }
+
+  // If Super Admin tries to access App, redirect to Admin Panel
+  if (currentUser.role === UserRole.SUPER_ADMIN) {
+      return <Navigate to="/admin" replace />;
+  }
+
   return (
     <div className="flex min-h-screen bg-gray-100 font-sans">
         <Sidebar />
@@ -34,22 +45,42 @@ const ProtectedRoute = () => {
   );
 };
 
+// Protected Route for Super Admin
+const ProtectedAdminRoute = () => {
+    const { isAuthenticated, currentUser } = useApp();
+    if (!isAuthenticated) return <Navigate to="/login" replace />;
+    if (currentUser.role !== UserRole.SUPER_ADMIN) return <Navigate to="/app" replace />;
+    
+    return <Outlet />;
+};
+
 const App = () => {
   return (
     <AppProvider>
       <Router>
         <Routes>
+            {/* Public Landing Page */}
+            <Route path="/" element={<Landing />} />
+            
+            {/* Auth Routes */}
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
             
-            <Route element={<ProtectedRoute />}>
-                <Route path="/" element={<Dashboard />} />
-                <Route path="/finance" element={<Finance />} />
-                <Route path="/tasks" element={<Tasks />} />
-                <Route path="/shopping" element={<Shopping />} />
-                <Route path="/chat" element={<Chat />} />
-                <Route path="/settings" element={<Settings />} />
-                <Route path="/members" element={<Members />} />
+            {/* Family App Routes - Moved under /app */}
+            <Route path="/app" element={<ProtectedAppRoute />}>
+                <Route index element={<Dashboard />} />
+                <Route path="finance" element={<Finance />} />
+                <Route path="tasks" element={<Tasks />} />
+                <Route path="shopping" element={<Shopping />} />
+                <Route path="chat" element={<Chat />} />
+                <Route path="settings" element={<Settings />} />
+                <Route path="members" element={<Members />} />
+                <Route path="calendar" element={<Calendar />} />
+            </Route>
+
+            {/* Super Admin Routes */}
+            <Route path="/admin" element={<ProtectedAdminRoute />}>
+                <Route index element={<SuperAdmin />} />
             </Route>
         </Routes>
       </Router>
