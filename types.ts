@@ -112,6 +112,28 @@ export interface Announcement {
   type: 'info' | 'warning' | 'success' | 'alert';
 }
 
+export interface DiceGameSession {
+  id: string;
+  player1Id: string;
+  player2Id: string;
+  betAmount: number;
+  status: 'waiting' | 'active' | 'finished';
+  currentTurn: string; // player id
+  player1Roll: number | null;
+  player2Roll: number | null;
+  winnerId: string | null;
+  createdAt: string;
+  finishedAt?: string;
+}
+
+export interface DiceGameStats {
+  userId: string;
+  gamesPlayed: number;
+  gamesWon: number;
+  totalWinnings: number;
+  totalLosses: number;
+}
+
 export interface AppState {
   currentUser: User;
   familyMembers: User[];
