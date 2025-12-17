@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Wallet, ShoppingCart, Home, Users, FolderKanban, MessageCircle, LogOut, Settings, CalendarDays } from 'lucide-react';
+import { LayoutDashboard, Wallet, ShoppingCart, Home, Users, FolderKanban, MessageCircle, LogOut, Settings, CalendarDays, Dices } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 
 export const Sidebar = () => {
@@ -14,6 +14,7 @@ export const Sidebar = () => {
     { name: 'مدیریت مالی', icon: Wallet, path: '/app/finance' },
     { name: 'پروژه‌ها و کارها', icon: FolderKanban, path: '/app/tasks' },
     { name: 'لیست خرید', icon: ShoppingCart, path: '/app/shopping' },
+    { name: 'بازی تاس', icon: Dices, path: '/app/dice-game' },
     { name: 'گفتگوی خانواده', icon: MessageCircle, path: '/app/chat' },
   ];
 

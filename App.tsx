@@ -14,6 +14,7 @@ import { Members } from './pages/Members';
 import { Landing } from './pages/Landing';
 import { SuperAdmin } from './pages/SuperAdmin';
 import { Calendar } from './pages/Calendar';
+import { DiceGame } from './pages/DiceGame';
 import { AIAssistant } from './components/AIAssistant';
 import { UserRole } from './types';
 
@@ -73,6 +74,7 @@ const App = () => {
                 <Route path="tasks" element={<Tasks />} />
                 <Route path="shopping" element={<Shopping />} />
                 <Route path="chat" element={<Chat />} />
+                <Route path="dice-game" element={<DiceGame />} />
                 <Route path="settings" element={<Settings />} />
                 <Route path="members" element={<Members />} />
                 <Route path="calendar" element={<Calendar />} />

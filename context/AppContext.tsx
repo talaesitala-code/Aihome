@@ -1,6 +1,6 @@
 
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { AppState, User, UserRole, Transaction, Task, ShoppingItem, Event, Project, ChatMessage, SiteConfig, Announcement, SubscriptionPlan, PaymentGateway } from '../types';
+import { AppState, User, UserRole, Transaction, Task, ShoppingItem, Event, Project, ChatMessage, SiteConfig, Announcement, SubscriptionPlan, PaymentGateway, DiceGameSession, DiceGameStats } from '../types';
 
 // Helper hook for localStorage persistence with cross-tab sync
 function useStickyState<T>(key: string, defaultValue: T): [T, React.Dispatch<React.SetStateAction<T>>] {
@@ -109,6 +109,16 @@ interface AppContextType extends AppState {
   addEvent: (e: Omit<Event, 'id'>) => void;
   deleteEvent: (id: string) => void;
   
+  // Dice Game Functions
+  gameSessions: DiceGameSession[];
+  gameStats: DiceGameStats[];
+  createGameSession: (betAmount: number) => DiceGameSession;
+  joinGameSession: (sessionId: string) => void;
+  rollDice: (sessionId: string) => void;
+  getUserWallet: (userId: string) => number;
+  getActiveGameSessions: () => DiceGameSession[];
+  getUserGameStats: (userId: string) => DiceGameStats | null;
+  
   // Super Admin & System Functions
   updateSiteConfig: (config: SiteConfig) => void;
   getAllFamilies: () => User[]; // Returns owners
@@ -155,6 +165,8 @@ export const AppProvider = ({ children }: { children?: ReactNode }) => {
   const [events, setEvents] = useStickyState<Event[]>('events', []);
   const [siteConfig, setSiteConfig] = useStickyState<SiteConfig>('siteConfig', defaultSiteConfig);
   const [announcements, setAnnouncements] = useStickyState<Announcement[]>('announcements', []);
+  const [gameSessions, setGameSessions] = useStickyState<DiceGameSession[]>('gameSessions', []);
+  const [gameStats, setGameStats] = useStickyState<DiceGameStats[]>('gameStats', []);
 
   // Migration check: Ensure siteConfig has plans and gateways if loaded from old state
   useEffect(() => {
@@ -635,10 +647,172 @@ export const AppProvider = ({ children }: { children?: ReactNode }) => {
       reader.readAsText(file);
   };
 
+  // --- Dice Game Functions ---
+
+  const getUserWallet = (userId: string): number => {
+    // Calculate wallet balance from income/expense transactions
+    const userTransactions = transactions.filter(t => t.userId === userId);
+    const income = userTransactions.filter(t => t.type === 'income').reduce((sum, t) => sum + t.amount, 0);
+    const expenses = userTransactions.filter(t => t.type === 'expense').reduce((sum, t) => sum + t.amount, 0);
+    return income - expenses;
+  };
+
+  const createGameSession = (betAmount: number): DiceGameSession => {
+    if (!currentUser) throw new Error('User not authenticated');
+    
+    const wallet = getUserWallet(currentUser.id);
+    if (wallet < betAmount) {
+      throw new Error('موجودی کیف پول شما کافی نیست');
+    }
+
+    const newSession: DiceGameSession = {
+      id: Math.random().toString(36).substr(2, 9),
+      player1Id: currentUser.id,
+      player2Id: '',
+      betAmount,
+      status: 'waiting',
+      currentTurn: currentUser.id,
+      player1Roll: null,
+      player2Roll: null,
+      winnerId: null,
+      createdAt: new Date().toISOString()
+    };
+
+    setGameSessions([...gameSessions, newSession]);
+    return newSession;
+  };
+
+  const joinGameSession = (sessionId: string) => {
+    if (!currentUser) throw new Error('User not authenticated');
+    
+    const session = gameSessions.find(s => s.id === sessionId);
+    if (!session) throw new Error('بازی یافت نشد');
+    if (session.status !== 'waiting') throw new Error('این بازی در حال اجرا یا به پایان رسیده است');
+    if (session.player1Id === currentUser.id) throw new Error('نمی‌توانید با خودتان بازی کنید');
+
+    const wallet = getUserWallet(currentUser.id);
+    if (wallet < session.betAmount) {
+      throw new Error('موجودی کیف پول شما کافی نیست');
+    }
+
+    const updatedSessions = gameSessions.map(s =>
+      s.id === sessionId
+        ? { ...s, player2Id: currentUser.id, status: 'active' as const }
+        : s
+    );
+    setGameSessions(updatedSessions);
+  };
+
+  const rollDice = (sessionId: string) => {
+    if (!currentUser) throw new Error('User not authenticated');
+    
+    const session = gameSessions.find(s => s.id === sessionId);
+    if (!session) throw new Error('بازی یافت نشد');
+    if (session.status !== 'active') throw new Error('بازی فعال نیست');
+    if (session.currentTurn !== currentUser.id) throw new Error('نوبت شما نیست');
+
+    const diceRoll = Math.floor(Math.random() * 6) + 1;
+    const isPlayer1 = session.player1Id === currentUser.id;
+
+    let updatedSession = { ...session };
+    
+    if (isPlayer1) {
+      updatedSession.player1Roll = diceRoll;
+      updatedSession.currentTurn = session.player2Id;
+    } else {
+      updatedSession.player2Roll = diceRoll;
+    }
+
+    // Check if both players have rolled
+    if (updatedSession.player1Roll !== null && updatedSession.player2Roll !== null) {
+      updatedSession.status = 'finished';
+      updatedSession.finishedAt = new Date().toISOString();
+
+      // Determine winner
+      if (updatedSession.player1Roll > updatedSession.player2Roll) {
+        updatedSession.winnerId = session.player1Id;
+      } else if (updatedSession.player2Roll > updatedSession.player1Roll) {
+        updatedSession.winnerId = session.player2Id;
+      } else {
+        updatedSession.winnerId = 'draw';
+      }
+
+      // Process bet transactions
+      if (updatedSession.winnerId !== 'draw') {
+        const loserId = updatedSession.winnerId === session.player1Id ? session.player2Id : session.player1Id;
+        
+        // Loser expense
+        addTransaction({
+          amount: session.betAmount,
+          description: `باخت در بازی تاس`,
+          category: 'تفریح و رستوران',
+          type: 'expense',
+          date: new Date().toISOString().split('T')[0],
+          userId: loserId
+        });
+
+        // Winner income
+        addTransaction({
+          amount: session.betAmount,
+          description: `برد در بازی تاس`,
+          category: 'عمومی',
+          type: 'income',
+          date: new Date().toISOString().split('T')[0],
+          userId: updatedSession.winnerId
+        });
+      }
+
+      // Update stats
+      updateGameStats(session.player1Id, updatedSession.winnerId === session.player1Id, session.betAmount);
+      updateGameStats(session.player2Id, updatedSession.winnerId === session.player2Id, session.betAmount);
+    }
+
+    const updatedSessions = gameSessions.map(s =>
+      s.id === sessionId ? updatedSession : s
+    );
+    setGameSessions(updatedSessions);
+  };
+
+  const updateGameStats = (userId: string, won: boolean, amount: number) => {
+    const existingStats = gameStats.find(s => s.userId === userId);
+    
+    if (existingStats) {
+      const updatedStats = gameStats.map(s =>
+        s.userId === userId
+          ? {
+              ...s,
+              gamesPlayed: s.gamesPlayed + 1,
+              gamesWon: won ? s.gamesWon + 1 : s.gamesWon,
+              totalWinnings: won ? s.totalWinnings + amount : s.totalWinnings,
+              totalLosses: !won ? s.totalLosses + amount : s.totalLosses
+            }
+          : s
+      );
+      setGameStats(updatedStats);
+    } else {
+      const newStats: DiceGameStats = {
+        userId,
+        gamesPlayed: 1,
+        gamesWon: won ? 1 : 0,
+        totalWinnings: won ? amount : 0,
+        totalLosses: !won ? amount : 0
+      };
+      setGameStats([...gameStats, newStats]);
+    }
+  };
+
+  const getActiveGameSessions = (): DiceGameSession[] => {
+    return gameSessions.filter(s => s.status === 'waiting' || s.status === 'active');
+  };
+
+  const getUserGameStats = (userId: string): DiceGameStats | null => {
+    return gameStats.find(s => s.userId === userId) || null;
+  };
+
   return (
     <AppContext.Provider value={{
       isAuthenticated: !!currentUser,
-      currentUser: currentUser || { id: '', name: '', email: '', role: UserRole.MEMBER, avatar: '' }, 
+      currentUser: currentUser || { id: '', name: '', email: '', role: UserRole.MEMBER, avatar: '' },
       familyMembers,
       transactions,
       tasks,
@@ -648,6 +822,8 @@ export const AppProvider = ({ children }: { children?: ReactNode }) => {
       chatMessages,
       siteConfig,
       announcements,
+      gameSessions,
+      gameStats,
       login,
       register,
       addFamilyMember,
@@ -667,6 +843,12 @@ export const AppProvider = ({ children }: { children?: ReactNode }) => {
       sendMessage,
       addEvent,
       deleteEvent,
+      createGameSession,
+      joinGameSession,
+      rollDice,
+      getUserWallet,
+      getActiveGameSessions,
+      getUserGameStats,
       resetData,
       exportData,
       importData,
